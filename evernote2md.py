@@ -385,6 +385,14 @@ class EvernoteHTMLToMarkdownConverter:
         CENTER     = ":-:"
         RIGHT      = "--:"
 
+        def parse_span(cell, attr):
+            # HTML spec treats invalid colspan/rowspan values as 1; some
+            # real-world notes use values like "100%" that int() rejects.
+            try:
+                return int(cell.get(attr, 1))
+            except (TypeError, ValueError):
+                return 1
+
         # Step 1: Count rows and maximum number of columns.
         # A row's effective width can exceed any single row's colspan-sum
         # when an earlier row's rowspan extends into it, so we simulate
@@ -400,8 +408,8 @@ class EvernoteHTMLToMarkdownConverter:
                 while pending.get(col_num, 0) > 0:
                     pending[col_num] -= 1
                     col_num += 1
-                col_span = int(cell.get("colspan", 1))
-                row_span = int(cell.get("rowspan", 1))
+                col_span = parse_span(cell, "colspan")
+                row_span = parse_span(cell, "rowspan")
                 for _ in range(col_span):
                     if row_span > 1:
                         pending[col_num] = pending.get(col_num, 0) + (row_span - 1)
@@ -436,8 +444,8 @@ class EvernoteHTMLToMarkdownConverter:
                     cell_content = self._process_node_children(cell).rstrip("\n")
                     add_to_grid(col_num, row_num, cell_content, cell)
                     # Skip empty cells (with current alignment) if there is a colspan or rowspan
-                    col_span = int(cell.get("colspan", "1"))
-                    row_span = int(cell.get("rowspan", "1"))
+                    col_span = parse_span(cell, "colspan")
+                    row_span = parse_span(cell, "rowspan")
                     for x in range(col_span):
                         if row_span > 1:
                             row_spans[col_num] += row_span -1
